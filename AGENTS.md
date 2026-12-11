@@ -14,7 +14,7 @@ FireHub is in early development and its tech stack has not been chosen yet. Do n
 
 1. **Work only for a person.** Act only when a human has asked you to work on FireHub, and have that person review every change before it is submitted. Never open pull requests or issues, or post comments, on your own initiative.
 2. **Use only fake data.** Never put patient or EMS records, real incident or CAD/dispatch data, names or personal details of crew members or the public, or credentials into code, tests, fixtures, examples, commit messages, or logs. Use clearly fictional sample data.
-3. **Disclose AI assistance.** Add an `Assisted-by: <agent or model name>` trailer to each commit message you write, and note your involvement in the pull request description.
+3. **Disclose AI assistance.** Add an `Assisted-by: <agent and model>` trailer to each commit message you write, for example `Assisted-by: Claude Opus 5.5`, and note your involvement in the pull request description.
 4. **Respect licenses.** Do not reproduce code from other projects unless its license is compatible with the AGPLv3. If you include any, name its source and license in the pull request.
 5. **Flag safety-critical changes.** If a change affects anything a crew could rely on in an emergency, such as maps, dispatch information, checklists, or calculations, say so at the top of the pull request and describe how it was tested.
 6. **Leave governance files alone.** Do not change LICENSE, CLA.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, or this file unless the maintainer asks you to.

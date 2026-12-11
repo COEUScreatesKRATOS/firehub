@@ -35,7 +35,7 @@ Use made-up sample data instead. If you accidentally publish something sensitive
 AI coding tools are welcome. Whatever tools you use, **you** are the contributor: you sign the CLA, and you answer for every line you submit.
 
 - **Understand it.** Don't submit code you can't explain or haven't tested yourself.
-- **Say so.** If AI produced a significant part of your change, mention it in the pull request and add a trailer to your commit messages, for example `Assisted-by: <tool name>`.
+- **Say so.** If AI produced a significant part of your change, mention it in the pull request and add a trailer to your commit messages that names the AI tool and model, for example `Assisted-by: Claude Opus 5.5`.
 - **Check for copied code.** AI tools sometimes reproduce code from other projects. If you spot any, identify its source and license in the pull request.
 - **Check your tool's terms.** Make sure they allow you to contribute its output under the AGPLv3.
 - **Keep sensitive data out of AI tools.** The rules under "Never share sensitive data" apply to anything you paste into an AI tool, too.
