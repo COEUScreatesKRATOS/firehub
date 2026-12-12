@@ -23,7 +23,7 @@ Adds a fictional sample checklist page so crews can try the layout.
 
 ## Checklist
 
-- [ ] I have read and agree to the [Contributor License Agreement](CLA.md).
+- [x] I have read and agree to the [Contributor License Agreement](CLA.md).
 - [x] If AI helped with this change, every commit has an `Assisted-by: <tool and model>` trailer.
 - [x] I have tested this change, and described how above if it is safety-critical.
 - [x] This pull request contains no patient, incident, crew or credential data.
@@ -49,7 +49,7 @@ class DescriptionTests(unittest.TestCase):
     def test_good_description_passes(self):
         report = cc.check(GOOD_BODY, [PLAIN])
         self.assertEqual(report.errors, [])
-        self.assertEqual(len(report.notices), 1)  # The CLA item is skipped for now.
+        self.assertEqual(report.notices, [])
 
     def test_missing_template(self):
         report = cc.check("Just some text", [PLAIN])
@@ -82,6 +82,54 @@ class DescriptionTests(unittest.TestCase):
             "Adds a fictional", "Fixes the map cursor and the AI-free email. Adds"
         )
         self.assertEqual(cc.check(body, [PLAIN]).errors, [])
+
+
+CLA_TICKED = "- [x] I have read and agree to the [Contributor License Agreement](CLA.md)."
+CLA_UNTICKED = CLA_TICKED.replace("[x]", "[ ]")
+
+
+class ClaTests(unittest.TestCase):
+    def test_first_pull_request_values(self):
+        for value in ["FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "NONE", "MANNEQUIN", "", None]:
+            self.assertTrue(cc.is_first_pull_request(value), value)
+
+    def test_returning_author_values(self):
+        for value in ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR", " contributor "]:
+            self.assertFalse(cc.is_first_pull_request(value), value)
+
+    def test_first_pull_request_needs_cla_ticked(self):
+        body = GOOD_BODY.replace(CLA_TICKED, CLA_UNTICKED)
+        report = cc.check(body, [PLAIN], first_pull_request=True)
+        self.assertEqual(len(report.errors), 1)
+        self.assertIn("first pull request", report.errors[0])
+
+    def test_first_pull_request_with_cla_ticked_passes(self):
+        self.assertEqual(cc.check(GOOD_BODY, [PLAIN], first_pull_request=True).errors, [])
+
+    def test_first_pull_request_without_cla_item(self):
+        body = GOOD_BODY.replace(CLA_TICKED + "\n", "")
+        report = cc.check(body, [PLAIN], first_pull_request=True)
+        self.assertEqual(len(report.errors), 1)
+        self.assertIn("no CLA item", report.errors[0])
+
+    def test_returning_contributor_skips_cla(self):
+        for body in [GOOD_BODY, GOOD_BODY.replace(CLA_TICKED, CLA_UNTICKED)]:
+            report = cc.check(body, [PLAIN], first_pull_request=False)
+            self.assertEqual(report.errors, [])
+            self.assertEqual(len(report.notices), 1)
+
+    def test_returning_contributor_without_cla_item(self):
+        body = GOOD_BODY.replace(CLA_TICKED + "\n", "")
+        report = cc.check(body, [PLAIN], first_pull_request=False)
+        self.assertEqual(report.errors, [])
+
+    def test_template_has_cla_item(self):
+        template = SCRIPT.parents[1] / "pull_request_template.md"
+        if not template.exists():
+            self.skipTest("no pull request template")
+        text = template.read_text(encoding="utf-8")
+        self.assertTrue(cc.CLA_ITEM.search(text))
+        self.assertIn("first pull request", text)
 
 
 class CommitTests(unittest.TestCase):

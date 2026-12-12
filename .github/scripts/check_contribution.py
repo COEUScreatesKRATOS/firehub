@@ -4,8 +4,11 @@ Run by the "Contribution checks" workflow on every pull request. It checks:
 
 1. The pull request description fills in the template's Summary.
 2. Every item in the template's Checklist is ticked. The Contributor License
-   Agreement item is not checked yet, while the way to sign the CLA is being
-   decided.
+   Agreement item counts only on a contributor's first pull request, because
+   the CLA is signed once and covers later contributions. GitHub's
+   author_association for the pull request decides this: OWNER, MEMBER,
+   COLLABORATOR and CONTRIBUTOR (someone with commits already in the
+   repository) have contributed before, so the CLA item is skipped for them.
 3. The Assisted-by rule in CONTRIBUTING.md: if an AI tool helped with a
    commit, that commit needs an "Assisted-by: <tool and model>" trailer.
    A check can't know whether AI helped, so it fails only on clear signs:
@@ -15,8 +18,9 @@ Run by the "Contribution checks" workflow on every pull request. It checks:
      Assisted-by trailer
    - a Summary that says an AI tool helped when no commit has the trailer
 
-Inputs come from environment variables: PR_BODY (the description), and
-BASE_SHA and HEAD_SHA (the commits to check). Everything in them is written by
+Inputs come from environment variables: PR_BODY (the description),
+BASE_SHA and HEAD_SHA (the commits to check), and AUTHOR_ASSOCIATION (set by
+GitHub, not by the contributor). Everything in them is written by
 the contributor, so it is only read and never run.
 """
 
@@ -48,6 +52,14 @@ CO_AUTHOR = re.compile(r"^co-authored-by:(.*)$", re.IGNORECASE)
 CHECKBOX = re.compile(r"^\s*[-*]\s+\[(?P<mark>[ xX])\]\s+(?P<text>.+)$")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 CLA_ITEM = re.compile(r"contributor license agreement", re.IGNORECASE)
+# author_association values for people who have already contributed. Any other
+# value, or none at all, means this is treated as the author's first pull request.
+RETURNING_AUTHORS = frozenset({"OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"})
+
+
+def is_first_pull_request(author_association: str | None) -> bool:
+    """Return True unless GitHub says the author has contributed before."""
+    return (author_association or "").strip().upper() not in RETURNING_AUTHORS
 
 
 @dataclass
@@ -91,7 +103,7 @@ def check_summary(body: str, report: Report) -> str:
     return text
 
 
-def check_checklist(body: str, report: Report) -> None:
+def check_checklist(body: str, report: Report, first_pull_request: bool = True) -> None:
     checklist = section(body, "Checklist")
     if checklist is None:
         report.errors.append(
@@ -102,16 +114,30 @@ def check_checklist(body: str, report: Report) -> None:
     if not items:
         report.errors.append("The Checklist has no items. Please use the pull request template.")
         return
+    has_cla_item = False
     for item in items:
         text = item["text"].strip()
         if CLA_ITEM.search(text):
-            report.notices.append(
-                "The CLA checklist item isn't checked yet, while the way to sign the CLA is "
-                "being decided."
-            )
+            has_cla_item = True
+            if not first_pull_request:
+                report.notices.append(
+                    "The CLA item is only needed on your first pull request, so it isn't "
+                    "checked here."
+                )
+                continue
+            if item["mark"] == " ":
+                report.errors.append(
+                    "This is your first pull request to FireHub, so please read the Contributor "
+                    "License Agreement (CLA.md) and tick the CLA item in the Checklist."
+                )
             continue
         if item["mark"] == " ":
             report.errors.append(f"Checklist item not ticked: {text}")
+    if first_pull_request and not has_cla_item:
+        report.errors.append(
+            "This is your first pull request to FireHub, but the Checklist has no CLA item. "
+            "Please use the pull request template and tick the CLA item."
+        )
 
 
 def check_commit(commit: Commit, report: Report) -> bool:
@@ -153,10 +179,10 @@ def check_commit(commit: Commit, report: Report) -> bool:
     return has_valid
 
 
-def check(body: str, commits: list[Commit]) -> Report:
+def check(body: str, commits: list[Commit], first_pull_request: bool = True) -> Report:
     report = Report()
     summary = check_summary(body, report)
-    check_checklist(body, report)
+    check_checklist(body, report, first_pull_request)
 
     any_assisted = False
     for commit in commits:
@@ -217,7 +243,12 @@ def write_summary(report: Report, commits: list[Commit]) -> None:
 def main() -> int:
     body = os.environ.get("PR_BODY", "").replace("\r\n", "\n")
     commits = read_commits(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
-    report = check(body, commits)
+    first = is_first_pull_request(os.environ.get("AUTHOR_ASSOCIATION"))
+    if first:
+        print("First pull request to FireHub: the CLA item must be ticked.")
+    else:
+        print("Returning contributor: the CLA item is skipped.")
+    report = check(body, commits, first)
     for notice in report.notices:
         print(f"::notice::{notice}")
     for error in report.errors:
