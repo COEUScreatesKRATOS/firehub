@@ -1,4 +1,6 @@
-# Tools FireHub's CI uses to test and lint Python. Versions are pinned so
+# Tools FireHub's CI uses to test and lint Python, and to check the
+# GitHub Actions workflows (zizmor). Versions are pinned so
 # every run uses the same tools; update them on purpose, in their own PR.
 pytest==9.2.0
 ruff==0.17.7
+zizmor==1.33.1
