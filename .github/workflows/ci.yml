@@ -1,0 +1,94 @@
+# Basic checks that run on every pull request to FireHub.
+#
+# The tech stack has not been chosen yet, so these checks only cover what the
+# repository holds today: YAML files, GitHub issue forms and Markdown links.
+# When the stack is picked, add build and test jobs in the marked spot below.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only access is all these checks need.
+permissions:
+  contents: read
+
+# Cancel an older run when new commits are pushed to the same pull request.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check that every YAML file is valid
+        run: |
+          status=0
+          while IFS= read -r -d '' file; do
+            if ! yq eval 'true' "$file" > /dev/null; then
+              echo "::error file=$file::Not valid YAML"
+              status=1
+            fi
+          done < <(git ls-files -z -- '*.yml' '*.yaml')
+          exit "$status"
+
+      - name: Check that issue forms have the required fields
+        run: |
+          status=0
+          shopt -s nullglob
+          for file in .github/ISSUE_TEMPLATE/*.yml .github/ISSUE_TEMPLATE/*.yaml; do
+            # config.yml sets up the issue chooser and is not a form.
+            case "$(basename "$file")" in config.yml|config.yaml) continue ;; esac
+            for key in name description body; do
+              if [ "$(yq eval "has(\"$key\")" "$file")" != "true" ]; then
+                echo "::error file=$file::Issue form is missing '$key'"
+                status=1
+              fi
+            done
+            if [ "$(yq eval '.body | length' "$file")" = "0" ]; then
+              echo "::error file=$file::Issue form has an empty 'body'"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Check that links between Markdown files work
+        shell: python
+        run: |
+          import pathlib, re, subprocess, sys
+
+          files = subprocess.run(
+              ["git", "ls-files", "-z", "--", "*.md"],
+              capture_output=True, text=True, check=True,
+          ).stdout.split("\0")
+          link = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+          broken = 0
+          for name in filter(None, files):
+              path = pathlib.Path(name)
+              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                  for target in link.findall(line):
+                      # Web links, e-mail links and same-page anchors are not checked here.
+                      if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
+                          continue
+                      target = target.split("#", 1)[0]
+                      if not target:
+                          continue
+                      resolved = (pathlib.Path(".") / target.lstrip("/")) if target.startswith("/") else (path.parent / target)
+                      if not resolved.exists():
+                          print(f"::error file={name},line={number}::Link to '{target}' points to a file that does not exist")
+                          broken += 1
+          sys.exit(1 if broken else 0)
+
+  # Add build and test jobs here once FireHub's tech stack is chosen.
