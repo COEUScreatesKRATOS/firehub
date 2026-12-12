@@ -1,0 +1,43 @@
+# Dependency review: checks the dependencies a pull request adds or changes.
+#
+# When a pull request changes requirements-dev.txt, package.json,
+# package-lock.json or an action in a workflow, this compares the old and new
+# versions against GitHub's advisory database. The check fails if the pull
+# request brings in a version with a known security hole of moderate
+# severity or worse. Pull requests that change no dependencies pass straight
+# away.
+#
+# This uses the "pull_request" event, so for pull requests from forks GitHub
+# gives it a read-only token and no secrets. The files are only read.
+
+name: Dependency review
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Read the code and the dependency changes.
+      contents: read
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Review dependency changes
+        # actions/dependency-review-action v5.0.1, pinned to a full commit SHA.
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+        with:
+          fail-on-severity: moderate
