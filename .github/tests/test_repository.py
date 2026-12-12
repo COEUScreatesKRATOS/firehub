@@ -7,7 +7,7 @@ community documents and the pull request template.
 import re
 import unittest
 
-from helpers import REPO_ROOT, tracked_files
+from helpers import REPO_ROOT, load_yaml, tracked_files
 
 REQUIRED_FILES = [
     "README.md",
@@ -65,3 +65,30 @@ class RepositoryFileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DependabotTests(unittest.TestCase):
+    """Dependabot must cover every kind of dependency the repository has."""
+
+    def setUp(self):
+        path = REPO_ROOT / ".github" / "dependabot.yml"
+        if not path.exists():
+            self.skipTest("no Dependabot config")
+        self.config = load_yaml(path)
+        self.ecosystems = {u["package-ecosystem"] for u in self.config["updates"]}
+
+    def test_version(self):
+        self.assertEqual(self.config["version"], 2)
+
+    def test_covers_each_ecosystem(self):
+        expected = {"github-actions"}
+        if (REPO_ROOT / "requirements-dev.txt").exists():
+            expected.add("pip")
+        if (REPO_ROOT / "package.json").exists():
+            expected.add("npm")
+        self.assertLessEqual(expected, self.ecosystems)
+
+    def test_updates_wait_before_offering_new_versions(self):
+        for update in self.config["updates"]:
+            with self.subTest(ecosystem=update["package-ecosystem"]):
+                self.assertGreaterEqual(update.get("cooldown", {}).get("default-days", 0), 1)
