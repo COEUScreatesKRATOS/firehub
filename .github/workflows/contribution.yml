@@ -3,7 +3,9 @@
 # Runs on every pull request, including ones from forks, and again when the
 # description is edited. It checks that the template's Summary is filled in,
 # that the checklist is ticked, and that commits follow the Assisted-by rule
-# in CONTRIBUTING.md. See .github/scripts/check_contribution.py for details.
+# in CONTRIBUTING.md. The CLA item only has to be ticked on a contributor's
+# first pull request; GitHub's author_association says whether they have
+# contributed before. See .github/scripts/check_contribution.py for details.
 #
 # This uses the "pull_request" event, so for pull requests from forks GitHub
 # gives it a read-only token and no secrets. The contributor's code is only
@@ -45,4 +47,6 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Set by GitHub (for example FIRST_TIME_CONTRIBUTOR or CONTRIBUTOR).
+          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
         run: python3 .github/scripts/check_contribution.py
