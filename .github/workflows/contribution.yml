@@ -1,0 +1,48 @@
+# Checks that pull requests follow FireHub's contributing guide.
+#
+# Runs on every pull request, including ones from forks, and again when the
+# description is edited. It checks that the template's Summary is filled in,
+# that the checklist is ticked, and that commits follow the Assisted-by rule
+# in CONTRIBUTING.md. See .github/scripts/check_contribution.py for details.
+#
+# This uses the "pull_request" event, so for pull requests from forks GitHub
+# gives it a read-only token and no secrets. The contributor's code is only
+# read, never given write access.
+
+name: Contribution checks
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+# Cancel an older run when the pull request changes again.
+concurrency:
+  group: contribution-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  contribution:
+    name: Contribution checks
+    # Dependabot's update pull requests don't use the template.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Full history, so the pull request's own commits can be read.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the description and commits
+        env:
+          # Passed through env so nothing the contributor wrote is run.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/check_contribution.py

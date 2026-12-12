@@ -1,0 +1,10 @@
+{
+  "name": "firehub-dev-tools",
+  "private": true,
+  "description": "Tools FireHub's CI uses to check HTML. Not part of the apps.",
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "html-validate": "11.28.0",
+    "vnu-jar": "26.12.12"
+  }
+}

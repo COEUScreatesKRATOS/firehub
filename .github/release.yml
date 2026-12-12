@@ -1,0 +1,22 @@
+# How GitHub groups pull requests in FireHub's generated release notes.
+# Each pull request goes in the first category whose label it has.
+changelog:
+  categories:
+    - title: Breaking changes
+      labels: ["semver: major"]
+    - title: Safety-critical changes
+      labels: [safety-critical]
+    - title: Security
+      labels: [security]
+    - title: New features
+      labels: [enhancement]
+    - title: Fixes
+      labels: [bug]
+    - title: Field feedback
+      labels: [field feedback]
+    - title: Accessibility
+      labels: [accessibility]
+    - title: Documentation
+      labels: [documentation]
+    - title: Other changes
+      labels: ["*"]
