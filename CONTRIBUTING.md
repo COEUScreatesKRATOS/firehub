@@ -13,7 +13,7 @@ FireHub is built by firefighters, for firefighters. Whether you write code, test
 
 ### Sign the Contributor License Agreement
 
-All contributions require a signed [Contributor License Agreement](CLA.md). A bot will prompt you on your first pull request; it takes about a minute, and you only sign once.
+All contributions require a signed [Contributor License Agreement](CLA.md). Please read it before you open your first pull request. You only need to sign once, and it covers all your future contributions.
 
 ### Check with your employer
 
@@ -35,7 +35,7 @@ Use made-up sample data instead. If you accidentally publish something sensitive
 AI coding tools are welcome. Whatever tools you use, **you** are the contributor: you sign the CLA, and you answer for every line you submit.
 
 - **Understand it.** Don't submit code you can't explain or haven't tested yourself.
-- **Say so.** If AI produced a significant part of your change, mention it in the pull request and add a trailer to your commit messages that names the AI tool and model, for example `Assisted-by: Claude Opus 5.5`.
+- **Say so.** If an AI tool helped with a commit in any way, add a trailer to that commit's message that names the tool and model, for example `Assisted-by: Claude Opus 5.5`. This is required, and pull requests without it will not be merged. If AI produced a significant part of your change, also mention it in the pull request.
 - **Check for copied code.** AI tools sometimes reproduce code from other projects. If you spot any, identify its source and license in the pull request.
 - **Check your tool's terms.** Make sure they allow you to contribute its output under the AGPLv3.
 - **Keep sensitive data out of AI tools.** The rules under "Never share sensitive data" apply to anything you paste into an AI tool, too.
@@ -47,7 +47,7 @@ AI coding tools are welcome. Whatever tools you use, **you** are the contributor
 2. Make your changes in small, focused commits with clear messages.
 3. Add or update tests where it makes sense.
 4. Open a pull request that explains **what** changed and **why**.
-5. Make sure all checks pass, including the CLA check.
+5. Fill in the pull request checklist and make sure all checks pass.
 6. A maintainer will review it. Expect questions — it's part of the process.
 
 ## Safety-critical changes

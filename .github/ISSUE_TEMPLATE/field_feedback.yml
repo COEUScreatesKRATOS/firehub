@@ -1,0 +1,62 @@
+name: Field feedback
+description: Tell us how FireHub worked (or didn't) on a call, at the station or in training.
+labels: ["field feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Feedback from the floor is how FireHub gets better.
+
+        > [!WARNING]
+        > **This issue will be public.** Do not include patient names or EMS records, incident numbers, addresses, dates and times that identify a call, CAD/dispatch data, crew members' personal details, or passwords and other credentials. Describe what happened in general terms, like "structure fire, night, two engines on scene".
+  - type: dropdown
+    id: call-type
+    attributes:
+      label: Call type
+      options:
+        - Fire
+        - EMS
+        - Rescue
+        - Hazmat
+        - Wildland
+        - Public service
+        - Training
+        - Station or admin work
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app or feature?
+    validations:
+      required: true
+  - type: textarea
+    id: what-went-wrong
+    attributes:
+      label: What went wrong on scene?
+      description: What you were trying to do, and what the app did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: what-would-help
+    attributes:
+      label: What would have helped?
+  - type: dropdown
+    id: impact
+    attributes:
+      label: How much did it get in the way?
+      options:
+        - Minor annoyance
+        - Slowed us down
+        - We had to stop using it
+        - It could have affected safety or patient care
+    validations:
+      required: true
+  - type: checkboxes
+    id: no-sensitive-data
+    attributes:
+      label: Sensitive data check
+      options:
+        - label: This feedback contains no patient, incident, crew or credential information.
+          required: true
