@@ -13,7 +13,11 @@
 name: Release
 
 on:
-  workflow_run:
+  # zizmor flags workflow_run because it runs with write access after
+  # workflows that may have come from forks. Here it is safe: the release job
+  # runs only after a push to main in this repository (see its "if"), and it
+  # only reads FireHub's own main branch.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI]
     types: [completed]
     branches: [main]
