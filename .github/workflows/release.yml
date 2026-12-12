@@ -1,0 +1,120 @@
+# Continuous delivery for FireHub.
+#
+# Runs after the CI workflow passes on a push to main (for example when a
+# pull request is merged). It keeps one release draft up to date with the
+# next version number and notes generated from the merged pull requests.
+# Nothing is published on its own: the maintainer reviews the draft, can
+# change its version, and presses "Publish release" when ready.
+#
+# FireHub has no hosting yet, so the deploy job is a marked placeholder.
+
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# No access by default; each job asks for only what it needs.
+permissions: {}
+
+# Run one release update at a time, in order, and never cancel one halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Update the release draft
+    # Only after CI passed on a push to main in this repository. Pull requests
+    # from forks can also have a branch called "main", so the event and the
+    # repository are checked as well as the branch.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Needed to create and edit release drafts and generate their notes.
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check out the commit that passed CI
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Work out the next version
+        id: version
+        run: |
+          latest=$(gh api "repos/$REPO/releases?per_page=100" \
+            --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // ""')
+          version=$(python3 .github/scripts/next_version.py "$latest")
+          echo "Latest published release: ${latest:-none}. Next version: $version"
+          {
+            echo "latest=$latest"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create or update the release draft
+        env:
+          LATEST: ${{ steps.version.outputs.latest }}
+          VERSION: ${{ steps.version.outputs.version }}
+          # Marks the draft this workflow looks after, so drafts made by hand
+          # are left alone. It is an HTML comment and does not show on GitHub.
+          MARKER: "<!-- firehub:release-draft -->"
+        run: |
+          notes_args=(-f tag_name="$VERSION" -f target_commitish="$SHA")
+          if [ -n "$LATEST" ]; then
+            notes_args+=(-f previous_tag_name="$LATEST")
+          fi
+          notes=$(gh api -X POST "repos/$REPO/releases/generate-notes" "${notes_args[@]}" --jq .body)
+          body="$MARKER"$'\n\n'"$notes"
+
+          draft_id=$(gh api "repos/$REPO/releases?per_page=100" \
+            --jq "[.[] | select(.draft and ((.body // \"\") | contains(\"$MARKER\")))][0].id // \"\"")
+
+          release_args=(-f tag_name="$VERSION" -f target_commitish="$SHA" -f name="FireHub $VERSION" \
+            -f body="$body" -F draft=true)
+          if [ -n "$draft_id" ]; then
+            url=$(gh api -X PATCH "repos/$REPO/releases/$draft_id" "${release_args[@]}" --jq .html_url)
+            action="Updated"
+          else
+            url=$(gh api -X POST "repos/$REPO/releases" "${release_args[@]}" --jq .html_url)
+            action="Created"
+          fi
+
+          {
+            echo "## $action the release draft for $VERSION"
+            echo
+            echo "Built from commit \`$SHA\`. Review it and press **Publish release** when it is ready: $url"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy (not set up yet)
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    # When FireHub's hosting is chosen:
+    # 1. In Settings > Environments, create an environment (for example
+    #    "production"), add required reviewers, and store any deploy secrets
+    #    there rather than as repository secrets.
+    # 2. Add `environment: production` to this job.
+    # 3. Give the job only the permissions its deploy steps need.
+    # 4. Replace the placeholder step below with the deploy steps.
+    steps:
+      - name: Placeholder for deploying
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: echo "::notice::FireHub has no hosting yet, so nothing was deployed. $VERSION is ready as a release draft."
