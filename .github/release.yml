@@ -2,6 +2,8 @@
 # Each pull request goes in the first category whose label it has.
 changelog:
   categories:
+    - title: Breaking changes
+      labels: ["semver: major"]
     - title: Safety-critical changes
       labels: [safety-critical]
     - title: Security

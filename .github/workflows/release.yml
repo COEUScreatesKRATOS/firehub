@@ -3,6 +3,8 @@
 # Runs after the CI workflow passes on a push to main (for example when a
 # pull request is merged). It keeps one release draft up to date with the
 # next version number and notes generated from the merged pull requests.
+# Versions follow strict Semantic Versioning 2.0.0; .github/RELEASING.md
+# explains how the next version is chosen from pull request labels.
 # Nothing is published on its own: the maintainer reviews the draft, can
 # change its version, and presses "Publish release" when ready.
 #
@@ -57,18 +59,22 @@ jobs:
       - name: Work out the next version
         id: version
         run: |
-          latest=$(gh api "repos/$REPO/releases?per_page=100" \
-            --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // ""')
-          version=$(python3 .github/scripts/next_version.py "$latest")
-          echo "Latest published release: ${latest:-none}. Next version: $version"
-          {
-            echo "latest=$latest"
-            echo "version=$version"
-          } >> "$GITHUB_OUTPUT"
+          gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq '.[] | {tag_name, draft, prerelease, published_at}' > "$RUNNER_TEMP/releases.jsonl"
+          gh api --paginate "repos/$REPO/pulls?state=closed&base=main&per_page=100" \
+            --jq '.[] | {number, merged_at, labels: [.labels[].name]}' > "$RUNNER_TEMP/pulls.jsonl"
+          if ! python3 .github/scripts/semver.py next --releases "$RUNNER_TEMP/releases.jsonl" \
+              --pulls "$RUNNER_TEMP/pulls.jsonl" > "$RUNNER_TEMP/version.txt"; then
+            cat "$RUNNER_TEMP/version.txt"
+            exit 1
+          fi
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/version.txt"
 
       - name: Create or update the release draft
+        if: steps.version.outputs.version != ''
         env:
-          LATEST: ${{ steps.version.outputs.latest }}
+          LATEST: ${{ steps.version.outputs.previous }}
+          BUMP: ${{ steps.version.outputs.bump }}
           VERSION: ${{ steps.version.outputs.version }}
           # Marks the draft this workflow looks after, so drafts made by hand
           # are left alone. It is an HTML comment and does not show on GitHub.
@@ -97,12 +103,14 @@ jobs:
           {
             echo "## $action the release draft for $VERSION"
             echo
+            echo "Version change: $BUMP, from ${LATEST:-nothing released yet}."
             echo "Built from commit \`$SHA\`. Review it and press **Publish release** when it is ready: $url"
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Deploy (not set up yet)
     needs: release
+    if: needs.release.outputs.version != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -1,0 +1,41 @@
+# Checks each release when it is published: its tag must be a strict
+# Semantic Versioning 2.0.0 tag (such as v1.2.3 or v2.0.0-rc.1), its
+# "pre-release" setting must match the tag, and it must be higher than every
+# earlier release. See .github/RELEASING.md.
+#
+# GitHub has already published the release when this runs, so a failure here
+# means the release needs fixing by hand: edit its tag, or delete it and
+# publish again.
+
+name: Release check
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Release version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check the release version
+        run: |
+          gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq '.[] | {tag_name, draft, prerelease, published_at}' > "$RUNNER_TEMP/releases.jsonl"
+          python3 .github/scripts/semver.py check-release --tag "$TAG" \
+            --prerelease "$PRERELEASE" --releases "$RUNNER_TEMP/releases.jsonl"
