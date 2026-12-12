@@ -1,0 +1,4 @@
+# Tools FireHub's CI uses to test and lint Python. Versions are pinned so
+# every run uses the same tools; update them on purpose, in their own PR.
+pytest==9.2.0
+ruff==0.17.7

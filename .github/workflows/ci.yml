@@ -1,0 +1,246 @@
+# Basic checks that run on every pull request to FireHub.
+#
+# The tech stack has not been chosen yet, so these checks only cover what the
+# repository holds today: YAML files, GitHub issue forms and Markdown links.
+# The test jobs below cover Python and HTML, each running only when the
+# repository has files in that language. "Automated tests" sums them up.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only access is all these checks need.
+permissions:
+  contents: read
+
+# Cancel an older run when new commits are pushed to the same pull request.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check that every YAML file is valid
+        run: |
+          status=0
+          while IFS= read -r -d '' file; do
+            if ! yq eval 'true' "$file" > /dev/null; then
+              echo "::error file=$file::Not valid YAML"
+              status=1
+            fi
+          done < <(git ls-files -z -- '*.yml' '*.yaml')
+          exit "$status"
+
+      - name: Check that issue forms have the required fields
+        run: |
+          status=0
+          shopt -s nullglob
+          for file in .github/ISSUE_TEMPLATE/*.yml .github/ISSUE_TEMPLATE/*.yaml; do
+            # config.yml sets up the issue chooser and is not a form.
+            case "$(basename "$file")" in config.yml|config.yaml) continue ;; esac
+            for key in name description body; do
+              if [ "$(yq eval "has(\"$key\")" "$file")" != "true" ]; then
+                echo "::error file=$file::Issue form is missing '$key'"
+                status=1
+              fi
+            done
+            if [ "$(yq eval '.body | length' "$file")" = "0" ]; then
+              echo "::error file=$file::Issue form has an empty 'body'"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Check that links between Markdown files work
+        shell: python
+        run: |
+          import pathlib, re, subprocess, sys
+
+          files = subprocess.run(
+              ["git", "ls-files", "-z", "--", "*.md"],
+              capture_output=True, text=True, check=True,
+          ).stdout.split("\0")
+          link = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+          broken = 0
+          for name in filter(None, files):
+              path = pathlib.Path(name)
+              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                  for target in link.findall(line):
+                      # Web links, e-mail links and same-page anchors are not checked here.
+                      if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
+                          continue
+                      target = target.split("#", 1)[0]
+                      if not target:
+                          continue
+                      resolved = (pathlib.Path(".") / target.lstrip("/")) if target.startswith("/") else (path.parent / target)
+                      if not resolved.exists():
+                          print(f"::error file={name},line={number}::Link to '{target}' points to a file that does not exist")
+                          broken += 1
+          sys.exit(1 if broken else 0)
+
+  # Finds which languages the repository has, so each language's jobs run
+  # only when there are files for them and are skipped cleanly otherwise.
+  # To add a language: add an output here, a job for it below, and that job
+  # to the "needs" list of the "Automated tests" job at the end.
+  detect:
+    name: Find languages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      python: ${{ steps.files.outputs.python }}
+      html: ${{ steps.files.outputs.html }}
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Look for files in each language
+        id: files
+        run: |
+          has() { if [ -n "$(git ls-files -- "$@" | head -n 1)" ]; then echo true; else echo false; fi; }
+          {
+            echo "python=$(has '*.py')"
+            echo "html=$(has '*.html' '*.htm')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  python-lint:
+    name: Python lint (Ruff)
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        # actions/setup-python v7.1.0, pinned to a full commit SHA.
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install tools
+        run: python -m pip install --requirement requirements-dev.txt
+
+      - name: Check code with Ruff
+        run: ruff check --output-format=github .
+
+      - name: Check formatting with Ruff
+        run: ruff format --check --diff .
+
+  python-tests:
+    name: Python tests (${{ matrix.python-version }})
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # Finish every version so one failure doesn't hide the others.
+      fail-fast: false
+      matrix:
+        # Python versions that still get bug fixes or security fixes.
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        # actions/setup-python v7.1.0, pinned to a full commit SHA.
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install tools
+        run: python -m pip install --requirement requirements-dev.txt
+
+      # pytest finds the tests listed under "testpaths" in pyproject.toml:
+      # today the repository tests in .github/tests (workflow safety rules,
+      # issue forms, the PR template and required files). Add the apps' test
+      # folders there as they are created.
+      - name: Run tests with pytest
+        run: python -m pytest
+
+  html:
+    name: HTML checks
+    needs: detect
+    if: needs.detect.outputs.html == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        # actions/setup-node v7.2.0, pinned to a full commit SHA.
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Set up Java for the W3C validator
+        # actions/setup-java v6.3.0, pinned to a full commit SHA.
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # --ignore-scripts stops packages running install scripts. The W3C
+      # validator's jar is already inside its package, so nothing is lost.
+      - name: Install tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Lint HTML with html-validate
+        run: git ls-files -z -- '*.html' '*.htm' | xargs -0 npx --no-install html-validate
+
+      - name: Validate HTML with the W3C Nu Html Checker
+        run: git ls-files -z -- '*.html' '*.htm' | xargs -0 java -jar node_modules/vnu-jar/build/dist/vnu.jar
+
+  # One check that sums up every test job above. Make "Automated tests" the
+  # required check in the main ruleset: it passes when each language's jobs
+  # pass or were skipped because the repository has no files in that
+  # language, and fails if any of them failed or were cancelled.
+  tests:
+    name: Automated tests
+    needs: [detect, python-lint, python-tests, html]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check results of the test jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTS" | jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' > /dev/null; then
+            echo "::error::At least one test job failed or was cancelled"
+            exit 1
+          fi
