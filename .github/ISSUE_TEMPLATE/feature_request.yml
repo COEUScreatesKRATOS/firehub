@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest something FireHub should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > **This issue will be public.** Do not include patient names or EMS records, real incident details or addresses, CAD/dispatch data, crew members' personal details, or passwords and other credentials.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve on the job?
+      description: Describe the situation and what makes it hard today, not just the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like FireHub to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you handle it now?
+      description: Workarounds, other tools, paper forms.
+  - type: checkboxes
+    id: no-sensitive-data
+    attributes:
+      label: Sensitive data check
+      options:
+        - label: This request contains no patient, incident, crew or credential information.
+          required: true
