@@ -2,7 +2,8 @@
 #
 # The tech stack has not been chosen yet, so these checks only cover what the
 # repository holds today: YAML files, GitHub issue forms and Markdown links.
-# When the stack is picked, add build and test jobs in the marked spot below.
+# The "Automated tests" job runs the repository's tests and has a marked spot
+# for FireHub's own tests once the stack is picked.
 
 name: CI
 
@@ -91,4 +92,24 @@ jobs:
                           broken += 1
           sys.exit(1 if broken else 0)
 
-  # Add build and test jobs here once FireHub's tech stack is chosen.
+  tests:
+    name: Automated tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # Tests for the repository itself: workflow safety rules, issue forms,
+      # the pull request template and required files. They use only the
+      # Python standard library and the yq command on GitHub's runners.
+      - name: Run repository tests
+        run: python3 -m unittest discover --start-directory .github/tests --top-level-directory .github/tests --verbose
+
+      # FireHub's own unit and integration tests go here once the tech stack
+      # is chosen, as new steps in this job (for example "Install
+      # dependencies" and "Run unit tests"). Keep them in this job so the
+      # "Automated tests" check covers everything.
