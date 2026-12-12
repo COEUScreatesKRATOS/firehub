@@ -34,10 +34,14 @@ class IssueFormTests(unittest.TestCase):
                 where = f"{name} field {index}"
                 with self.subTest(field=where):
                     field_type = field.get("type")
-                    self.assertIn(field_type, FIELD_TYPES, f"{where} has unknown type '{field_type}'")
+                    self.assertIn(
+                        field_type, FIELD_TYPES, f"{where} has unknown type '{field_type}'"
+                    )
                     attributes = field.get("attributes") or {}
                     if field_type == "markdown":
-                        self.assertTrue(attributes.get("value"), f"{where} is markdown with no 'value'")
+                        self.assertTrue(
+                            attributes.get("value"), f"{where} is markdown with no 'value'"
+                        )
                     else:
                         self.assertTrue(attributes.get("label"), f"{where} has no 'label'")
                     if field_type in {"dropdown", "checkboxes"}:
@@ -49,7 +53,9 @@ class IssueFormTests(unittest.TestCase):
                         seen_ids.add(field_id)
 
     def test_chooser_config(self):
-        paths = tracked_files(".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/config.yaml")
+        paths = tracked_files(
+            ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/config.yaml"
+        )
         for path in paths:
             config = load_yaml(path)
             with self.subTest(config=str(path.relative_to(REPO_ROOT))):

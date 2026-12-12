@@ -54,9 +54,13 @@ class RepositoryFileTests(unittest.TestCase):
             self.skipTest("No pull request template yet")
         text = template.read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^## Summary\s*$", "The template needs a '## Summary' section")
-        self.assertRegex(text, r"(?m)^## Checklist\s*$", "The template needs a '## Checklist' section")
+        self.assertRegex(
+            text, r"(?m)^## Checklist\s*$", "The template needs a '## Checklist' section"
+        )
         self.assertRegex(text, r"(?m)^- \[ \] ", "The template's checklist needs '- [ ]' items")
-        self.assertIn("Assisted-by", text, "The template must remind contributors about Assisted-by")
+        self.assertIn(
+            "Assisted-by", text, "The template must remind contributors about Assisted-by"
+        )
 
 
 if __name__ == "__main__":

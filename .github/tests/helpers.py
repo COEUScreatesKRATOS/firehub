@@ -36,8 +36,12 @@ def load_yaml(path):
             return yaml.safe_load(handle)
     if shutil.which("yq") is None:
         raise RuntimeError("Reading YAML needs PyYAML or the yq command")
+    # GitHub's runners have mikefarah's yq ("-o=json" prints JSON). The
+    # Python yq wrapper around jq prints JSON by default and has no "-o".
+    version = subprocess.run(["yq", "--version"], capture_output=True, text=True).stdout
+    command = ["yq", "-o=json", "."] if "mikefarah" in version else ["yq", "."]
     result = subprocess.run(
-        ["yq", "-o=json", ".", str(path)],
+        [*command, str(path)],
         capture_output=True,
         text=True,
         check=True,

@@ -1,0 +1,19 @@
+# Settings for FireHub's Python tools. FireHub's tech stack is not final, so
+# this file only configures testing and linting; it does not define a package.
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+# .github/tests holds tests for the repository itself. Add the apps' test
+# folders here as they are created.
+testpaths = [".github/tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["node_modules"]
+
+[tool.ruff.lint]
+# pycodestyle, Pyflakes, isort, pyupgrade, flake8-bugbear and flake8-simplify.
+select = ["E", "W", "F", "I", "UP", "B", "SIM"]

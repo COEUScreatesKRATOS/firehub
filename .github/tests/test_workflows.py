@@ -123,7 +123,8 @@ class WorkflowSafetyTests(unittest.TestCase):
                     self.assertIn(
                         "github.event.workflow_run.head_repository.full_name",
                         str(job.get("if", "")),
-                        f"{path} job '{job_id}' must only run for workflow runs from this repository",
+                        f"{path} job '{job_id}' must only run for workflow runs "
+                        "from this repository",
                     )
 
 
@@ -131,10 +132,14 @@ class SelfTest(unittest.TestCase):
     """Make sure the injection check catches what it should."""
 
     def test_untrusted_expression_pattern(self):
-        self.assertIsNotNone(UNTRUSTED_EXPRESSION.search('echo "${{ github.event.pull_request.title }}"'))
+        self.assertIsNotNone(
+            UNTRUSTED_EXPRESSION.search('echo "${{ github.event.pull_request.title }}"')
+        )
         self.assertIsNotNone(UNTRUSTED_EXPRESSION.search("git checkout ${{ github.head_ref }}"))
         self.assertIsNone(UNTRUSTED_EXPRESSION.search('echo "$PR_TITLE"'))
-        self.assertIsNone(UNTRUSTED_EXPRESSION.search("echo ${{ github.event.pull_request.number }}"))
+        self.assertIsNone(
+            UNTRUSTED_EXPRESSION.search("echo ${{ github.event.pull_request.number }}")
+        )
 
 
 if __name__ == "__main__":
