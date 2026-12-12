@@ -1,0 +1,40 @@
+# Checks that every pull request has exactly one version label, which the
+# release pipeline uses to choose the next version (see .github/RELEASING.md):
+#   semver: major  - a breaking change
+#   semver: minor  - a new feature that doesn't break anything
+#   semver: patch  - a fix or any other change
+#
+# Contributors from forks can't add labels, so a maintainer adds the label
+# while reviewing. Until then this check fails, as a reminder.
+
+name: Version label
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: version-label-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Version label
+    # Dependabot's update pull requests are labelled by its own settings.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check for exactly one version label
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: python3 .github/scripts/semver.py check-labels --labels "$LABELS"
