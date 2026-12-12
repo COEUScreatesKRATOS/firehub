@@ -1,0 +1,53 @@
+# Dependabot opens pull requests to keep FireHub's tools up to date.
+#
+# - GitHub Actions: the actions in .github/workflows, which are pinned to full
+#   commit SHAs. Dependabot updates the SHA and the version comment together.
+# - pip: the Python test tools in requirements-dev.txt.
+# - npm: the HTML checkers in package.json and package-lock.json.
+#
+# Each ecosystem's updates come as one grouped pull request a week, so there's
+# one review instead of many. A new version waits 7 days before Dependabot
+# offers it, which gives time for a bad or compromised release to be pulled.
+# Security updates are not delayed.
+#
+# Dependabot's pull requests skip the template-based Contribution checks and
+# the Version label check. Unlabelled pull requests count as a patch release.
+
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      python-tools:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      html-tools:
+        patterns: ["*"]

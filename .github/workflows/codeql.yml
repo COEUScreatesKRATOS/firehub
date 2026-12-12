@@ -1,0 +1,68 @@
+# CodeQL code scanning: looks for security bugs in FireHub's code.
+#
+# It scans the Python code and the GitHub Actions workflows on every pull
+# request to main, on every push to main, and once a week, because new checks
+# are added to CodeQL over time. Results show in the repository's Security tab
+# and as notes on pull requests.
+#
+# This uses the "pull_request" event, so for pull requests from forks GitHub
+# gives it a read-only token and no secrets. The code is only read, never run.
+#
+# More languages can be added to the matrix as FireHub grows. HTML has no
+# CodeQL analysis; JavaScript and TypeScript would use javascript-typescript.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Mondays at 07:23 UTC.
+    - cron: "23 7 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Read the code.
+      contents: read
+      # Upload the results to the Security tab.
+      security-events: write
+      # Read workflow run details, which CodeQL uses for its status reports.
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, python]
+    steps:
+      - name: Check out the code
+        # actions/checkout v7.0.1, pinned to a full commit SHA.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up CodeQL
+        # github/codeql-action v4.39.6, pinned to a full commit SHA.
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          languages: ${{ matrix.language }}
+          # Neither language needs building.
+          build-mode: none
+          # The default checks plus extra security checks.
+          queries: security-extended
+
+      - name: Analyze
+        # github/codeql-action v4.39.6, pinned to a full commit SHA.
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          category: /language:${{ matrix.language }}
