@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in FireHub doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > **This issue will be public.** Do not include patient names or EMS records, real incident details or addresses, CAD/dispatch data, crew members' personal details, or passwords and other credentials. Describe the problem with made-up examples instead.
+        >
+        > Found a security problem? Don't open an issue. Report it privately from the **Security** tab (see [SECURITY.md](https://github.com/COEUScreatesKRATOS/firehub/blob/main/SECURITY.md)).
+  - type: input
+    id: app
+    attributes:
+      label: Which part of FireHub?
+      description: The app, page or feature where it happened.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+  - type: input
+    id: environment
+    attributes:
+      label: Device, browser and version
+      placeholder: e.g. iPad in the rig, Safari, FireHub version or commit
+  - type: checkboxes
+    id: no-sensitive-data
+    attributes:
+      label: Sensitive data check
+      options:
+        - label: This report contains no patient, incident, crew or credential information.
+          required: true
