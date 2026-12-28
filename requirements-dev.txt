@@ -2,5 +2,5 @@
 # GitHub Actions workflows (zizmor). Versions are pinned so
 # every run uses the same tools; update them on purpose, in their own PR.
 pytest==9.2.0
-ruff==0.17.7
+ruff==0.17.8
 zizmor==1.33.1
